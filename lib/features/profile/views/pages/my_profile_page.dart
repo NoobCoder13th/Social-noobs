@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:social_noobs/features/auth/controllers/auth_controller.dart';
 import 'package:social_noobs/features/profile/controller/profile_controller.dart';
 import 'package:social_noobs/features/profile/service/profile_service.dart';
 import 'package:social_noobs/features/profile/views/widgets/edit_profile_bottom_sheet.dart';
 import 'package:social_noobs/features/profile/views/widgets/post_grid.dart';
 import 'package:social_noobs/features/profile/views/widgets/profile_header.dart';
+import 'package:social_noobs/themes/theme.dart';
 
 class MyProfilePage extends ConsumerWidget {
   const MyProfilePage({super.key});
@@ -25,6 +27,11 @@ class MyProfilePage extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('My Profile'),
         actions: [
+          IconButton(
+            onPressed: () =>
+                ref.read(authControllerProvider.notifier).signout(),
+            icon: Icon(Icons.logout_outlined, color: context.textMuted),
+          ),
           profileAsync.maybeWhen(
             data: (profile) => IconButton(
               icon: const Icon(Icons.edit_outlined),

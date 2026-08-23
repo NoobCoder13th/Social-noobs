@@ -43,8 +43,10 @@ class MyApp extends ConsumerWidget {
       ),
       themeMode: themeString == 'dark' ? ThemeMode.dark : ThemeMode.light,
       home: authState.when(
-        data: (data) {
-          if (data.session == null) {
+        data: (AuthState data) {
+          final session =
+              data.session ?? Supabase.instance.client.auth.currentSession;
+          if (session == null) {
             return const LoginPage();
           } else {
             return const HomePage();

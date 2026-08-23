@@ -48,4 +48,17 @@ class AuthController extends StateNotifier<bool> {
       (r) => customSnackBar(con, r),
     );
   }
+
+  Future signout() async {
+    final res = await _service.signout();
+
+    res.fold(
+      (l) {
+        print(l.message);
+      },
+      (r) {
+        print('signout success');
+      },
+    );
+  }
 }

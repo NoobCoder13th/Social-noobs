@@ -33,8 +33,12 @@ migrate_working_dir/
 /build/
 /coverage/
 
+
 # Symbolication related
 app.*.symbols
+
+# Ignore secrets
+lib/core/const/supa_const.dart
 
 # Obfuscation related
 app.*.map.json
