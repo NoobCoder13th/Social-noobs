@@ -32,82 +32,27 @@ class PostService {
     }
   }
 
-  FET<List<PostModel>> getPosts() async {
-    debugPrint('📥 Fetching posts...');
-
-    try {
-      final res = await _client
-          .from('posts')
-          .select('*, profiles(avatar_url, name), comments(count)')
-          .order('created_at', ascending: false);
-
-      final posts = res
-          .map(
-            (e) => PostModel.fromMap(e).copyWith(
-              avatar: e['profiles']['avatar_url'],
-              name: e['profiles']['name'],
-              count: e['comments'][0]['count'],
-            ),
-          )
-          .toList();
-
-      debugPrint('✅ Successfully fetched ${posts.length} posts');
-
-      return right(posts);
-    } catch (e) {
-      debugPrint('❌ Failed to fetch posts: $e');
-
-      return left(Failure(e.toString()));
-    }
-  }
-
-  FET<PostModel> getPostById(String postId) async {
-    debugPrint('📥 Fetching post with ID: $postId');
-
-    try {
-      final res = await _client
-          .from('posts')
-          .select('*, profiles(avatar_url, name), comments(count)')
-          .eq('id', postId)
-          .single();
-
-      debugPrint('✅ Successfully fetched post: $postId');
-
-      return right(
-        PostModel.fromMap(res).copyWith(
-          avatar: res['profiles']['avatar_url'],
-          name: res['profiles']['name'],
-          count: res['comments'][0]['count'],
-        ),
-      );
-    } catch (e) {
-      debugPrint('❌ Failed to fetch post $postId: $e');
-
-      return left(Failure(e.toString()));
-    }
-  }
-
-  RealtimeChannel postSub({
-    required Future<void> Function(PostgresChangePayload payload) onChange,
-  }) {
-    debugPrint('📡 Starting posts realtime subscription...');
-
+  Stream<List<PostModel>> getPostsStream() {
     return _client
-        .channel('posts-channel')
-        .onPostgresChanges(
-          event: PostgresChangeEvent.all,
-          schema: 'public',
-          table: 'posts',
-          callback: onChange,
-        )
-        .subscribe((status, error) {
-          debugPrint('📡 Realtime status: $status');
+        .from('posts')
+        .stream(primaryKey: ['id'])
+        .order('created_at', ascending: false)
+        .asyncMap((data) async {
+          // If you need profiles/comments joined with real-time stream updates:
+          final res = await _client
+              .from('posts')
+              .select('*, profiles(avatar_url, name), comments(count)')
+              .order('created_at', ascending: false);
 
-          if (error != null) {
-            debugPrint('❌ Realtime subscription error: $error');
-          } else {
-            debugPrint('✅ Posts realtime subscription active');
-          }
+          return res
+              .map(
+                (e) => PostModel.fromMap(e).copyWith(
+                  avatar: e['profiles']?['avatar_url'],
+                  name: e['profiles']?['name'],
+                  count: e['comments']?[0]?['count'] ?? 0,
+                ),
+              )
+              .toList();
         });
   }
 }

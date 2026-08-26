@@ -13,7 +13,7 @@ class MyProfilePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final currentUserId = ref.watch(userServiceProvider).currentUserId;
+    final currentUserId = ref.watch(profileServiceProvider).currentUserId;
 
     if (currentUserId == null) {
       return const Scaffold(
@@ -73,7 +73,7 @@ class MyProfilePage extends ConsumerWidget {
             children: [
               ProfileHeader(profile: profile),
               const Divider(),
-              PostsGrid(posts: profile.posts),
+              PostsGrid(posts: profile.posts, ref: ref),
             ],
           ),
         ),

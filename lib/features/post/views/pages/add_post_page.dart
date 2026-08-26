@@ -60,7 +60,7 @@ class _AddPostPageState extends ConsumerState<AddPostPage> {
 
   @override
   Widget build(BuildContext context) {
-    bool isLoading = ref.watch(postControllerProvider).isLoading;
+    final isLoading = ref.watch(postControllerProvider);
     return SafeArea(
       child: Scaffold(
         appBar: AppBar(title: Text('Add new Post!')),

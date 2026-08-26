@@ -11,18 +11,22 @@ class FollowButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profileAsync = ref.watch(profileDataProvider(targetUid));
+    final profileState = ref.watch(profileControllerProvider);
 
-    final followState = ref.watch(followControllerProvider);
+    // Fallback to server data if local optimistic override isn't set
+    final serverIsFollowing = profileAsync.value?.isFollowing ?? false;
+    final isFollowing =
+        profileState.optimisticFollowStatus[targetUid] ?? serverIsFollowing;
+    final isLoading = profileState.isTogglingFollow;
 
-    final isFollowing = profileAsync.value?.isFollowing ?? false;
-    final isLoading = followState.isLoading;
+    final isUnfollowStyle = isFollowing;
 
     return ElevatedButton(
       onPressed: isLoading
           ? null
           : () {
               ref
-                  .read(followControllerProvider.notifier)
+                  .read(profileControllerProvider.notifier)
                   .toggleFollow(
                     targetUid: targetUid,
                     isCurrentlyFollowing: isFollowing,
@@ -30,13 +34,17 @@ class FollowButton extends ConsumerWidget {
             },
       style: ElevatedButton.styleFrom(
         elevation: 0,
-        backgroundColor: context.mainBg,
-        foregroundColor: context.textColor,
-        disabledBackgroundColor: context.mainBg,
+        backgroundColor: isUnfollowStyle ? context.mainBg : context.textColor,
+        foregroundColor: isUnfollowStyle ? context.textColor : context.mainBg,
+        disabledBackgroundColor: isUnfollowStyle
+            ? context.mainBg
+            : context.textColor.withOpacity(0.6),
         disabledForegroundColor: context.textMuted,
-        side: BorderSide(color: context.border),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        minimumSize: const Size(0, 40),
+        side: isUnfollowStyle
+            ? BorderSide(color: context.border)
+            : BorderSide.none,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        minimumSize: const Size(0, 36),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
@@ -45,11 +53,11 @@ class FollowButton extends ConsumerWidget {
         child: isLoading
             ? SizedBox(
                 key: const ValueKey('loading'),
-                width: 18,
-                height: 18,
+                width: 16,
+                height: 16,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: context.textColor,
+                  color: isUnfollowStyle ? context.textColor : context.mainBg,
                 ),
               )
             : Row(
@@ -58,12 +66,15 @@ class FollowButton extends ConsumerWidget {
                 children: [
                   Icon(
                     isFollowing ? Icons.check_rounded : Icons.person_add_alt_1,
-                    size: 18,
+                    size: 16,
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    isFollowing ? 'Unfollow' : 'Follow',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+                    isFollowing ? 'Following' : 'Follow',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                    ),
                   ),
                 ],
               ),

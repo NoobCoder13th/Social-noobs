@@ -1,32 +1,79 @@
 import 'dart:io';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:social_noobs/core/models/user_model.dart';
 import 'package:social_noobs/core/services/storage_upload.dart';
+import 'package:social_noobs/core/utils/custom_snackbar.dart';
+import 'package:social_noobs/features/profile/controller/profile_state.dart';
 import 'package:social_noobs/features/profile/models/profile_data.dart';
 import 'package:social_noobs/features/profile/service/profile_service.dart';
 
-// Profile Update Controller
-final profileControllerProvider = NotifierProvider<ProfileController, bool>(
-  ProfileController.new,
-);
+final profileControllerProvider =
+    StateNotifierProvider<ProfileController, ProfileState>((ref) {
+      return ProfileController(
+        profileService: ref.read(profileServiceProvider),
+        ref: ref,
+      );
+    });
 
-class ProfileController extends Notifier<bool> {
-  @override
-  bool build() => false;
+final profileDataProvider = FutureProvider.family<ProfileDataModel, String>((
+  ref,
+  targetUid,
+) async {
+  final res = await ref
+      .watch(profileServiceProvider)
+      .fetchProfileData(targetUid);
 
+  return res.fold((failure) => throw failure.message, (profile) => profile);
+});
+
+final searchProvider = FutureProvider.family
+    .autoDispose<List<UserModel>, String>((ref, query) async {
+      if (query.trim().isEmpty) return [];
+      final res = await ref
+          .watch(profileServiceProvider)
+          .searchUsersByQuery(query);
+
+      return res.fold((failure) => throw failure.message, (users) => users);
+    });
+
+final deletePostByIdProvider =
+    FutureProvider.family<void, ({String pid, BuildContext context})>((
+      ref,
+      args,
+    ) async {
+      final res = await ref
+          .read(profileServiceProvider)
+          .deletePostById(args.pid);
+      return res.fold(
+        (failure) => customSnackBar(args.context, failure.message),
+        (success) =>
+            customSnackBar(args.context, 'the post will be deleted soon'),
+      );
+    });
+
+class ProfileController extends StateNotifier<ProfileState> {
+  final Ref _ref;
+  final ProfileService _profileService;
+
+  ProfileController({required ProfileService profileService, required Ref ref})
+    : _profileService = profileService,
+      _ref = ref,
+      super(const ProfileState());
+
+  /// Update Profile Info
   Future<bool> updateProfile({
     required String uid,
     String? name,
     File? avatarFile,
   }) async {
-    state = true;
+    state = state.copyWith(isUpdatingProfile: true, errorMessage: null);
 
     String? newAvatarUrl;
 
     if (avatarFile != null) {
-      newAvatarUrl = await ref
+      newAvatarUrl = await _ref
           .read(storageServiceProvider)
           .uploadToStorage(
             bucket: 'profile_picture',
@@ -35,92 +82,58 @@ class ProfileController extends Notifier<bool> {
           );
     }
 
-    final res = await ref
-        .read(userServiceProvider)
-        .updateUserProfile(uid: uid, name: name, avatarUrl: newAvatarUrl);
+    final res = await _profileService.updateUserProfile(
+      uid: uid,
+      name: name,
+      avatarUrl: newAvatarUrl,
+    );
+
+    state = state.copyWith(isUpdatingProfile: false);
 
     return res.fold(
-      (l) {
-        state = false;
+      (failure) {
+        state = state.copyWith(errorMessage: failure.message);
         return false;
       },
       (r) {
-        ref.invalidate(profileDataProvider(uid));
-        state = false;
+        _ref.invalidate(profileDataProvider(uid));
         return true;
       },
     );
   }
-}
 
-// Search Provider
-final userSearchProvider = FutureProvider.family<List<UserModel>, String>((
-  ref,
-  query,
-) async {
-  if (query.trim().isEmpty) return [];
-  final service = ref.watch(userServiceProvider);
-  final res = await service.searchUsersByQuery(query);
-
-  return res.fold((failure) => throw failure.message, (users) => users);
-});
-
-// Single Unified Profile Provider (Includes User Info + Stats + Posts)
-final profileDataProvider = FutureProvider.family<ProfileDataModel, String>((
-  ref,
-  targetUid,
-) async {
-  final service = ref.watch(userServiceProvider);
-  final res = await service.fetchProfileData(targetUid);
-
-  return res.fold((failure) => throw failure.message, (profile) => profile);
-});
-
-// Follow State & Controller
-class FollowState {
-  final bool isLoading;
-  final String? errorMessage;
-
-  const FollowState({this.isLoading = false, this.errorMessage});
-
-  FollowState copyWith({bool? isLoading, String? errorMessage}) {
-    return FollowState(
-      isLoading: isLoading ?? this.isLoading,
-      errorMessage: errorMessage,
-    );
-  }
-}
-
-final followControllerProvider =
-    StateNotifierProvider<FollowController, FollowState>((ref) {
-      return FollowController(ref);
-    });
-
-class FollowController extends StateNotifier<FollowState> {
-  final Ref _ref;
-
-  FollowController(this._ref) : super(const FollowState());
-
+  /// Toggle Follow
   Future<bool> toggleFollow({
     required String targetUid,
     required bool isCurrentlyFollowing,
   }) async {
-    state = state.copyWith(isLoading: true, errorMessage: null);
+    final updatedMap = Map<String, bool>.from(state.optimisticFollowStatus);
+    updatedMap[targetUid] = !isCurrentlyFollowing;
+    state = state.copyWith(
+      optimisticFollowStatus: updatedMap,
+      isTogglingFollow: true,
+    );
 
-    final service = _ref.read(userServiceProvider);
-    final res = await service.toggleFollow(
+    final res = await _profileService.toggleFollow(
       targetUid: targetUid,
       isCurrentlyFollowing: isCurrentlyFollowing,
     );
 
+    state = state.copyWith(isTogglingFollow: false);
+
     return res.fold(
       (failure) {
-        debugPrint(failure.message);
-        state = state.copyWith(isLoading: false, errorMessage: failure.message);
+        final rollbackMap = Map<String, bool>.from(
+          state.optimisticFollowStatus,
+        );
+        rollbackMap[targetUid] = isCurrentlyFollowing;
+        state = state.copyWith(
+          optimisticFollowStatus: rollbackMap,
+          errorMessage: failure.message,
+        );
         return false;
       },
       (newFollowStatus) {
-        state = state.copyWith(isLoading: false);
         _ref.invalidate(profileDataProvider(targetUid));
         return true;
       },

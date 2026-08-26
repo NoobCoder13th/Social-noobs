@@ -30,7 +30,7 @@ class TargetUserProfilePage extends ConsumerWidget {
               ),
               const Divider(),
               // Posts pass directly from the profile object
-              PostsGrid(posts: profile.posts),
+              PostsGrid(posts: profile.posts, ref: ref),
             ],
           ),
         ),

@@ -1,5 +1,4 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:social_noobs/core/failure.dart';
@@ -19,89 +18,36 @@ class CommentService {
   FET<String> uploadComment(CommentModel comment) async {
     try {
       await _client.from('comments').insert(comment.toMap());
-      debugPrint('success uploading coment');
+      debugPrint('success uploading comment');
       return right('Succu upload');
     } catch (e) {
       return left(Failure(e.toString()));
     }
   }
 
-  FET<List<CommentModel>> fetchAllComments(String pid) async {
-    try {
-      final res = await _client
-          .from('comments')
-          .select('*, profiles(name, avatar_url)')
-          .eq('post_id', pid)
-          .order('created_at', ascending: false);
-      final comments = res
-          .map(
-            (comment) => CommentModel.fromMap(comment).copyWith(
-              name: comment['profiles']['name'],
-              avatar_url: comment['profiles']?['avatar_url'],
-            ),
-          )
-          .toList();
-      debugPrint('fetch all comment success');
-      return right(comments);
-    } catch (e) {
-      debugPrint('fetch all comment failed, ${e.toString()}');
-      return left(Failure(e.toString()));
-    }
-  }
-
-  FET<CommentModel> getCommentById(String cid, String pid) async {
-    debugPrint('📥 Fetching comment with ID: $cid');
-
-    try {
-      final res = await _client
-          .from('comments')
-          .select('*, profiles(avatar_url, name)')
-          .eq('id', cid)
-          .eq('post_id', pid)
-          .single();
-
-      debugPrint('✅ Successfully fetched comment: $cid');
-
-      return right(
-        CommentModel.fromMap(res).copyWith(
-          avatar_url: res['profiles']?['avatar_url'],
-          name: res['profiles']['name'],
-        ),
-      );
-    } catch (e) {
-      debugPrint('❌ Failed to fetch post $cid: $e');
-
-      return left(Failure(e.toString()));
-    }
-  }
-
-  RealtimeChannel commentSub({
-    required Future<void> Function(PostgresChangePayload payload) onChange,
-    required String pid,
-  }) {
-    debugPrint('📡 Starting posts realtime subscription...');
-
+  /// Realtime stream that emits updated comments whenever changes happen in Supabase
+  Stream<List<CommentModel>> getCommentsStream(String pid) {
     return _client
-        .channel('comments-channel')
-        .onPostgresChanges(
-          event: PostgresChangeEvent.all,
-          schema: 'public',
-          table: 'comments',
-          callback: onChange,
-          filter: PostgresChangeFilter(
-            type: PostgresChangeFilterType.eq,
-            column: 'post_id',
-            value: pid,
-          ),
-        )
-        .subscribe((status, error) {
-          debugPrint('📡 Realtime status: $status');
+        .from('comments')
+        .stream(primaryKey: ['id'])
+        .eq('post_id', pid)
+        .order('created_at', ascending: false)
+        .asyncMap((_) async {
+          // Join profiles table to get author name and avatar
+          final res = await _client
+              .from('comments')
+              .select('*, profiles(name, avatar_url)')
+              .eq('post_id', pid)
+              .order('created_at', ascending: false);
 
-          if (error != null) {
-            debugPrint('❌ Realtime subscription error: $error');
-          } else {
-            debugPrint('✅ Posts realtime subscription active');
-          }
+          return res
+              .map(
+                (comment) => CommentModel.fromMap(comment).copyWith(
+                  name: comment['profiles']?['name'] ?? '',
+                  avatar_url: comment['profiles']?['avatar_url'],
+                ),
+              )
+              .toList();
         });
   }
 }

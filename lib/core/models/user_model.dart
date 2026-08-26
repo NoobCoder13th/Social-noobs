@@ -1,3 +1,6 @@
+// ignore_for_file: public_member_api_docs, sort_constructors_first
+import 'package:flutter/foundation.dart';
+
 class UserModel {
   final String? id;
   final String name;
@@ -44,5 +47,29 @@ class UserModel {
       email: map['email'],
       updateAt: DateTime.parse(map['updated_at']),
     );
+  }
+
+  @override
+  bool operator ==(covariant UserModel other) {
+    if (identical(this, other)) return true;
+
+    return other.id == id &&
+        other.name == name &&
+        other.avatarUrl == avatarUrl &&
+        other.email == email &&
+        other.updateAt == updateAt &&
+        listEquals(other.followers, followers) &&
+        listEquals(other.following, following);
+  }
+
+  @override
+  int get hashCode {
+    return id.hashCode ^
+        name.hashCode ^
+        avatarUrl.hashCode ^
+        email.hashCode ^
+        updateAt.hashCode ^
+        followers.hashCode ^
+        following.hashCode;
   }
 }

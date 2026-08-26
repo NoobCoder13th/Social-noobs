@@ -1,3 +1,4 @@
+// ignore_for_file: public_member_api_docs, sort_constructors_first
 class PostModel {
   final String? id;
   final String uid;
@@ -54,5 +55,31 @@ class PostModel {
 
       count: map['count'] ?? 0,
     );
+  }
+
+  @override
+  bool operator ==(covariant PostModel other) {
+    if (identical(this, other)) return true;
+
+    return other.id == id &&
+        other.uid == uid &&
+        other.text == text &&
+        other.imageUrl == imageUrl &&
+        other.created_at == created_at &&
+        other.avatar == avatar &&
+        other.name == name &&
+        other.count == count;
+  }
+
+  @override
+  int get hashCode {
+    return id.hashCode ^
+        uid.hashCode ^
+        text.hashCode ^
+        imageUrl.hashCode ^
+        created_at.hashCode ^
+        avatar.hashCode ^
+        name.hashCode ^
+        count.hashCode;
   }
 }

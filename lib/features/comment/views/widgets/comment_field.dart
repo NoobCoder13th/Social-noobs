@@ -39,7 +39,7 @@ class _CommentFieldState extends ConsumerState<CommentField> {
 
   @override
   Widget build(BuildContext context) {
-    bool isLoading = ref.watch(commentControllerProvider).isLoading;
+    final isLoading = ref.watch(commentControllerProvider);
     return TextField(
       controller: _controller,
       maxLines: 3,

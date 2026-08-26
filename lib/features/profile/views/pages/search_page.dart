@@ -23,8 +23,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
 
   @override
   Widget build(BuildContext context) {
-    final searchAsync = ref.watch(userSearchProvider(_searchQuery));
-
+    final searchAsync = ref.watch(searchProvider(_searchQuery));
     return Column(
       children: [
         TextField(

@@ -50,4 +50,28 @@ class CommentModel {
       message: map['message'] as String,
     );
   }
+
+  @override
+  bool operator ==(covariant CommentModel other) {
+    if (identical(this, other)) return true;
+
+    return other.id == id &&
+        other.pid == pid &&
+        other.uid == uid &&
+        other.created_at == created_at &&
+        other.name == name &&
+        other.avatar_url == avatar_url &&
+        other.message == message;
+  }
+
+  @override
+  int get hashCode {
+    return id.hashCode ^
+        pid.hashCode ^
+        uid.hashCode ^
+        created_at.hashCode ^
+        name.hashCode ^
+        avatar_url.hashCode ^
+        message.hashCode;
+  }
 }

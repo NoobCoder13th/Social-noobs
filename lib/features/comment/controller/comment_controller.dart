@@ -1,108 +1,35 @@
-import 'package:flutter/material.dart';
+// Controller definition
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:social_noobs/features/comment/controller/comment_state.dart';
 import 'package:social_noobs/features/comment/models/comment_model.dart';
 import 'package:social_noobs/features/comment/service/comment_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
-final commentControllerProvider =
-    StateNotifierProvider<CommentController, CommentState>((ref) {
-      final service = ref.watch(commentServiceProvider);
-      return CommentController(service);
-    });
+final commentControllerProvider = StateNotifierProvider((ref) {
+  final service = ref.watch(commentServiceProvider);
+  return CommentController(service);
+});
 
-class CommentController extends StateNotifier<CommentState> {
+final commentStream = StreamProvider.family<List<CommentModel>, String>(
+  (ref, pid) => ref.watch(commentServiceProvider).getCommentsStream(pid),
+);
+
+// Controller implementation
+class CommentController extends StateNotifier<bool> {
   final CommentService _service;
-  RealtimeChannel? _commentSub;
 
-  CommentController(this._service) : super(const CommentState());
+  CommentController(this._service) : super(false); // Initial isLoading = false
 
   Future<void> uploadComment(CommentModel comment) async {
-    if (comment.message.isEmpty) {
-      return;
-    }
-    state = state.copyWith(isLoading: true);
+    if (comment.message.trim().isEmpty) return;
+
+    state = true; // isLoading = true
     final res = await _service.uploadComment(comment);
-    state = state.copyWith(isLoading: false);
+    state = false; // isLoading = false
 
     res.fold(
-      (l) {
-        debugPrint(l.message);
-      },
-      (r) {
-        debugPrint(r);
-      },
+      (l) => debugPrint('❌ Comment error: ${l.message}'),
+      (r) => debugPrint('✅ Comment uploaded: $r'),
     );
-  }
-
-  Future<void> initComments(String pid) async {
-    final res = await _service.fetchAllComments(pid);
-
-    res.fold((l) {}, (comments) {
-      state = state.copyWith(comments: comments);
-    });
-  }
-
-  void commentSub(String pid) {
-    debugPrint('📡 Starting post realtime subscription...');
-
-    _commentSub = _service.commentSub(
-      pid: pid,
-      onChange: (payload) async {
-        debugPrint('📡 CommentSub realtime event: ${payload.eventType}');
-
-        if (payload.eventType == PostgresChangeEvent.insert) {
-          if (payload.eventType == PostgresChangeEvent.insert) {
-            final commentPostId = payload.newRecord['post_id'];
-
-            if (commentPostId != pid) {
-              return;
-            }
-            final commentId = payload.newRecord['id'];
-
-            debugPrint('🆕 New comment detected: $commentId');
-            debugPrint('📥 Fetching complete post data...');
-
-            final res = await _service.getCommentById(commentId, pid);
-
-            res.fold(
-              (failure) => debugPrint(
-                '❌ Failed to fetch realtime comment: ${failure.message}',
-              ),
-              (comment) {
-                final exists = state.comments.any(
-                  (item) => item.id == comment.id,
-                );
-
-                if (!exists) {
-                  state = state.copyWith(
-                    comments: [comment, ...state.comments],
-                  );
-
-                  debugPrint('✅ New comment added to state');
-                }
-              },
-            );
-          }
-        }
-      },
-    );
-  }
-
-  void disposeSubscription() {
-    debugPrint('📡 Disposing Comment realtime subscription...');
-
-    _commentSub?.unsubscribe();
-    _commentSub = null;
-
-    debugPrint('✅ Comment realtime subscription disposed');
-  }
-
-  @override
-  void dispose() {
-    debugPrint('🗑️ Disposing Comment controller...');
-
-    disposeSubscription();
-    super.dispose();
   }
 }

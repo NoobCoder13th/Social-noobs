@@ -7,7 +7,7 @@ import 'package:social_noobs/core/models/user_model.dart';
 import 'package:social_noobs/core/providers/supabase_provider.dart';
 import 'package:social_noobs/core/typedef.dart';
 
-final userServiceProvider = Provider<ProfileService>(
+final profileServiceProvider = Provider<ProfileService>(
   (ref) => ProfileService(ref.watch(supaClientProvider)),
 );
 
@@ -87,6 +87,15 @@ class ProfileService {
           })
           .eq('id', uid);
 
+      return right(null);
+    } catch (e) {
+      return left(Failure(e.toString()));
+    }
+  }
+
+  FEV deletePostById(String pid) async {
+    try {
+      await _client.from('posts').delete().eq('id', pid);
       return right(null);
     } catch (e) {
       return left(Failure(e.toString()));
